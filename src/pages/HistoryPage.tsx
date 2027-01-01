@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState, type KeyboardEvent } from "react";
 import { useNavigate } from "react-router-dom";
 import { History, Loader2, Play, Trash2 } from "lucide-react";
 import clsx from "clsx";
+import { confirmAction } from "../components/ConfirmDialog";
 import { libraryApi, type HistoryItem } from "../lib/api";
 import {
   HISTORY_CHANGED_EVENT,
@@ -64,7 +65,12 @@ export default function HistoryPage() {
 
   const remove = async (item: HistoryItem) => {
     const title = item.title || `剧集 ${item.series_id}`;
-    if (!window.confirm(`确定删除《${title}》的观看记录吗？`)) return;
+    const confirmed = await confirmAction({
+      title: "删除观看记录",
+      description: `确定删除《${title}》的观看记录吗？`,
+      confirmText: "删除",
+    });
+    if (!confirmed) return;
     setBusyId(item.series_id);
     setError("");
     try {
@@ -80,7 +86,12 @@ export default function HistoryPage() {
   };
 
   const clearAll = async () => {
-    if (!window.confirm("确定清空全部观看历史吗？")) return;
+    const confirmed = await confirmAction({
+      title: "清空观看历史",
+      description: "确定清空全部观看历史吗？此操作无法恢复。",
+      confirmText: "清空",
+    });
+    if (!confirmed) return;
     setBusyId("__all__");
     setError("");
     try {

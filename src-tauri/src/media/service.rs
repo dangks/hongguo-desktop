@@ -135,16 +135,18 @@ impl MediaService {
         let out_path = self.cache_dir.join(format!("{}.mp4", base));
         let play_path = self.cache_dir.join(format!("{}.play.mp4", base));
         let raw_path = self.cache_dir.join(format!("{}.raw.mp4", base));
+        let meta_path = self.cache_dir.join(format!("{}.meta.json", base));
 
         let lock = self.lock_for(&base);
         let _guard = lock.lock().await;
 
         if let Some(hit) = Self::existing_file([&play_path, &out_path, &raw_path]) {
             let stripped = hit == play_path;
+            let meta = read_cache_meta(&meta_path);
             return Ok(CachedMedia {
                 path: hit,
-                definition: String::new(),
-                codec: String::new(),
+                definition: meta.definition,
+                codec: meta.codec,
                 cached: true,
                 stripped,
             });
@@ -175,6 +177,15 @@ impl MediaService {
                 .map_err(|e| format!("保存视频缓存失败: {}", e))?;
             (out_path.clone(), false)
         };
+
+        write_cache_meta(
+            &meta_path,
+            &CacheMeta {
+                definition: info.definition.clone(),
+                codec: info.codec.clone(),
+            },
+        )
+        .await;
 
         let cache_dir = self.cache_dir.clone();
         let active = self.active.lock().ok().and_then(|guard| guard.clone());
@@ -232,6 +243,27 @@ struct CachedMedia {
     codec: String,
     cached: bool,
     stripped: bool,
+}
+
+#[derive(Debug, Default, Clone, serde::Serialize, serde::Deserialize)]
+struct CacheMeta {
+    #[serde(default)]
+    definition: String,
+    #[serde(default)]
+    codec: String,
+}
+
+fn read_cache_meta(path: &Path) -> CacheMeta {
+    std::fs::read_to_string(path)
+        .ok()
+        .and_then(|text| serde_json::from_str(&text).ok())
+        .unwrap_or_default()
+}
+
+async fn write_cache_meta(path: &Path, meta: &CacheMeta) {
+    if let Ok(text) = serde_json::to_string(meta) {
+        let _ = tokio::fs::write(path, text).await;
+    }
 }
 
 fn prune_cache(dir: &Path, limit: usize, protect: Option<&Path>) -> usize {

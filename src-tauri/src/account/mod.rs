@@ -88,6 +88,10 @@ impl AccountService {
         }
     }
 
+    pub fn credentials(&self) -> Option<crate::account::store::AccountCredentials> {
+        self.store.get()
+    }
+
     pub fn status(&self) -> AccountStatusSnapshot {
         let creds = self.store.get();
         let cache = self.cache.lock().ok();

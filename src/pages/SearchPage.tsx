@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { useNavigate } from "react-router-dom";
 import { Loader2, Search, X } from "lucide-react";
+import { confirmAction } from "../components/ConfirmDialog";
 import SeriesCard from "../components/SeriesCard";
 import { hongguoApi, libraryApi, type SearchHistoryItem, type SeriesItem } from "../lib/api";
 import { useWatchProgress } from "../lib/useWatchProgress";
@@ -99,7 +100,12 @@ export default function SearchPage() {
   };
 
   const removeHistory = async (keyword: string) => {
-    if (!window.confirm(`确定移除搜索记录「${keyword}」吗？`)) return;
+    const confirmed = await confirmAction({
+      title: "移除搜索记录",
+      description: `确定移除搜索记录「${keyword}」吗？`,
+      confirmText: "移除",
+    });
+    if (!confirmed) return;
     try {
       await libraryApi.removeSearchHistory(keyword);
       setHistory((prev) => prev.filter((item) => item.query !== keyword));
@@ -109,7 +115,12 @@ export default function SearchPage() {
   };
 
   const clearHistory = async () => {
-    if (!window.confirm("确定清空全部搜索记录吗？")) return;
+    const confirmed = await confirmAction({
+      title: "清空搜索记录",
+      description: "确定清空全部搜索记录吗？此操作无法恢复。",
+      confirmText: "清空",
+    });
+    if (!confirmed) return;
     try {
       await libraryApi.clearSearchHistory();
       setHistory([]);

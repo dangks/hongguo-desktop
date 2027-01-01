@@ -46,7 +46,7 @@ export default function MiniStage() {
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       <div className="relative min-h-0 flex-1 bg-black">
-        <StageVideo className="h-full w-full bg-black object-contain" />
+        <StageVideo nativeControls className="h-full w-full bg-black object-contain" />
         {preparing ? (
           <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 bg-black/55 text-xs text-white">
             <Loader2 size={18} className="animate-spin" />

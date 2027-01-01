@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState, type KeyboardEvent } from "react";
 import { useNavigate } from "react-router-dom";
 import { Bookmark, Clock3, Loader2, Play, Trash2 } from "lucide-react";
 import clsx from "clsx";
+import { confirmAction } from "../components/ConfirmDialog";
 import { libraryApi, type WatchLaterItem } from "../lib/api";
 import {
   LIBRARY_CHANGED_EVENT,
@@ -69,7 +70,12 @@ export default function WatchLaterPage() {
 
   const remove = async (item: WatchLaterItem) => {
     const title = item.title || `剧集 ${item.series_id}`;
-    if (!window.confirm(`确定将《${title}》移出稍后再看吗？`)) return;
+    const confirmed = await confirmAction({
+      title: "移出稍后再看",
+      description: `确定将《${title}》移出稍后再看吗？`,
+      confirmText: "移出",
+    });
+    if (!confirmed) return;
     setBusyId(item.series_id);
     setError("");
     try {
@@ -85,7 +91,12 @@ export default function WatchLaterPage() {
   };
 
   const clearAll = async () => {
-    if (!window.confirm("确定清空稍后再看列表吗？")) return;
+    const confirmed = await confirmAction({
+      title: "清空稍后再看",
+      description: "确定清空稍后再看列表吗？此操作无法恢复。",
+      confirmText: "清空",
+    });
+    if (!confirmed) return;
     setBusyId("__all__");
     setError("");
     try {

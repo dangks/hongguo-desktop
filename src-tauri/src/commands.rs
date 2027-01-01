@@ -1,7 +1,11 @@
 use crate::account::qr_login::QrLoginStart;
 use crate::account::{AccountService, AccountStatusSnapshot, CloudLibrarySnapshot, QrPollSnapshot};
 use crate::hongguo::client::HongguoClient;
-use crate::hongguo::models::{PageResult, PlayInfo, RankPage, SeriesDetail, SeriesItem};
+use crate::hongguo::models::{
+    DanmakuPage, PageResult, PlayInfo, QualityOption, RankPage, RecommendFeed, ReplyItem,
+    ReplyPage, ReviewItem, ReviewPage, SeasonItem, SeriesDetail, SeriesItem,
+};
+use crate::hongguo::social::SocialClient;
 use crate::media::service::{MediaService, PreparedMedia};
 use crate::store::{
     FavoriteFolder, FavoriteInput, FavoriteItem, HistoryInput, HistoryItem, SearchHistoryItem,
@@ -16,6 +20,7 @@ pub struct AppState {
     pub store: Store,
     pub media: MediaService,
     pub account: AccountService,
+    pub social: SocialClient,
 }
 
 impl AppState {
@@ -25,6 +30,7 @@ impl AppState {
             store: Store::open(data_dir)?,
             media: MediaService::new(data_dir)?,
             account: AccountService::new(data_dir),
+            social: SocialClient::new(),
         })
     }
 }
@@ -153,6 +159,175 @@ pub async fn hg_play(
 ) -> Result<PlayInfo, String> {
     let quality = quality.filter(|q| !q.trim().is_empty());
     state.client.play(vid.trim(), quality.as_deref()).await
+}
+
+#[tauri::command]
+pub async fn hg_qualities(
+    state: tauri::State<'_, AppState>,
+    vid: String,
+) -> Result<Vec<QualityOption>, String> {
+    state.client.qualities(vid.trim()).await
+}
+
+#[tauri::command]
+pub async fn hg_series_seasons(
+    state: tauri::State<'_, AppState>,
+    series_id: String,
+) -> Result<Vec<SeasonItem>, String> {
+    state.social.seasons(&state.client, series_id.trim()).await
+}
+
+#[tauri::command]
+pub async fn hg_series_recommendations(
+    state: tauri::State<'_, AppState>,
+    series_id: String,
+) -> Result<RecommendFeed, String> {
+    state
+        .social
+        .recommendations(&state.client, series_id.trim())
+        .await
+}
+
+#[tauri::command]
+pub async fn hg_danmaku(
+    state: tauri::State<'_, AppState>,
+    series_id: String,
+    vid: String,
+    start_offset_ms: i64,
+    window_ms: Option<i64>,
+) -> Result<DanmakuPage, String> {
+    let creds = state.account.credentials();
+    state
+        .social
+        .danmaku(
+            &state.client,
+            creds.as_ref(),
+            series_id.trim(),
+            vid.trim(),
+            start_offset_ms,
+            window_ms.unwrap_or(120_000),
+        )
+        .await
+}
+
+#[tauri::command]
+pub async fn hg_reviews(
+    state: tauri::State<'_, AppState>,
+    series_id: String,
+    cursor: Option<String>,
+    sort: Option<i32>,
+) -> Result<ReviewPage, String> {
+    let creds = state.account.credentials();
+    state
+        .social
+        .reviews(
+            &state.client,
+            creds.as_ref(),
+            series_id.trim(),
+            cursor.as_deref().unwrap_or(""),
+            sort.unwrap_or(1),
+        )
+        .await
+}
+
+#[tauri::command]
+pub async fn hg_reviews_replies(
+    state: tauri::State<'_, AppState>,
+    series_id: String,
+    comment_id: String,
+    cursor: Option<String>,
+) -> Result<ReplyPage, String> {
+    let creds = state.account.credentials();
+    state
+        .social
+        .replies(
+            &state.client,
+            creds.as_ref(),
+            series_id.trim(),
+            comment_id.trim(),
+            cursor.as_deref().unwrap_or(""),
+        )
+        .await
+}
+
+#[tauri::command]
+pub async fn hg_review_add(
+    state: tauri::State<'_, AppState>,
+    series_id: String,
+    score: i64,
+    text: String,
+) -> Result<ReviewItem, String> {
+    let creds = state.account.credentials();
+    state
+        .social
+        .add_review(
+            &state.client,
+            creds.as_ref(),
+            series_id.trim(),
+            score,
+            &text,
+        )
+        .await
+}
+
+#[tauri::command]
+pub async fn hg_reply_add(
+    state: tauri::State<'_, AppState>,
+    series_id: String,
+    comment_id: String,
+    reply_to_user_id: Option<String>,
+    text: String,
+) -> Result<ReplyItem, String> {
+    let creds = state.account.credentials();
+    let target = reply_to_user_id
+        .as_deref()
+        .map(str::trim)
+        .filter(|value| !value.is_empty());
+    state
+        .social
+        .add_reply(
+            &state.client,
+            creds.as_ref(),
+            series_id.trim(),
+            comment_id.trim(),
+            target,
+            &text,
+        )
+        .await
+}
+
+#[tauri::command]
+pub async fn hg_comment_like(
+    state: tauri::State<'_, AppState>,
+    series_id: String,
+    target_id: String,
+    object_type: i32,
+    liked: bool,
+) -> Result<(), String> {
+    let creds = state.account.credentials();
+    if object_type == 8 {
+        state
+            .social
+            .set_reply_like(
+                &state.client,
+                creds.as_ref(),
+                series_id.trim(),
+                target_id.trim(),
+                liked,
+            )
+            .await
+    } else {
+        state
+            .social
+            .set_review_like(
+                &state.client,
+                creds.as_ref(),
+                series_id.trim(),
+                target_id.trim(),
+                liked,
+            )
+            .await
+    }
 }
 
 #[tauri::command]

@@ -38,6 +38,8 @@ pub struct SeriesMeta {
     pub status: String,
     pub play_cnt: i64,
     pub followed_cnt: i64,
+    #[serde(default)]
+    pub score: String,
     pub create_time: i64,
     pub cover: String,
     pub category: Vec<String>,
@@ -125,4 +127,106 @@ pub struct PlayInfo {
     pub encrypt: bool,
     pub spade_a: String,
     pub content_key: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct QualityOption {
+    pub label: String,
+    pub quality: String,
+    pub codec: String,
+    pub pixels: i64,
+}
+
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+pub struct CommentUser {
+    pub id: String,
+    pub name: String,
+    pub avatar_url: String,
+}
+
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+pub struct ReviewItem {
+    pub id: String,
+    pub text: String,
+    pub author: CommentUser,
+    pub created_at: i64,
+    pub score: i64,
+    pub score_suffix: String,
+    pub like_count: i64,
+    pub reply_count: i64,
+    pub images: Vec<String>,
+    #[serde(default)]
+    pub liked: bool,
+}
+
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+pub struct ReviewSummaryPoint {
+    pub dimension: String,
+    pub text: String,
+}
+
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+pub struct ReviewPage {
+    pub items: Vec<ReviewItem>,
+    pub cursor: String,
+    pub has_more: bool,
+    pub total: i64,
+    pub drama_score: Option<f64>,
+    pub score_count: i64,
+    pub ai_summary: String,
+    pub ai_summary_items: Vec<ReviewSummaryPoint>,
+}
+
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+pub struct ReplyItem {
+    pub id: String,
+    pub comment_id: String,
+    pub reply_to_user_id: String,
+    pub reply_to_name: String,
+    pub text: String,
+    pub author: CommentUser,
+    pub created_at: i64,
+    pub like_count: i64,
+    pub images: Vec<String>,
+    #[serde(default)]
+    pub liked: bool,
+}
+
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+pub struct ReplyPage {
+    pub items: Vec<ReplyItem>,
+    pub cursor: String,
+    pub has_more: bool,
+    pub total: i64,
+}
+
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+pub struct DanmakuItem {
+    pub id: String,
+    pub text: String,
+    pub offset_ms: i64,
+}
+
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+pub struct DanmakuPage {
+    pub items: Vec<DanmakuItem>,
+    pub next_offset_ms: i64,
+    pub has_more: bool,
+}
+
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+pub struct SeasonItem {
+    pub series_id: String,
+    pub title: String,
+    pub cover: String,
+    pub episode_cnt: i64,
+    pub season_index: i64,
+    pub status: String,
+}
+
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+pub struct RecommendFeed {
+    pub title: String,
+    pub session_id: String,
+    pub items: Vec<SeriesItem>,
 }

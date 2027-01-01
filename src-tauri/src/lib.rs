@@ -2,7 +2,9 @@
 
 mod account;
 mod commands;
+mod cover;
 mod hongguo;
+mod instance;
 mod media;
 mod shortcuts;
 mod store;
@@ -10,6 +12,8 @@ mod tray;
 mod window;
 
 pub fn run() {
+    let context = tauri::generate_context!();
+    instance::replace_old_instance(&context.config().identifier);
     tauri::Builder::default()
         .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
             window::show_main_window(app);
@@ -33,6 +37,15 @@ pub fn run() {
             commands::hg_search,
             commands::hg_detail,
             commands::hg_play,
+            commands::hg_qualities,
+            commands::hg_series_seasons,
+            commands::hg_series_recommendations,
+            commands::hg_danmaku,
+            commands::hg_reviews,
+            commands::hg_reviews_replies,
+            commands::hg_review_add,
+            commands::hg_reply_add,
+            commands::hg_comment_like,
             commands::hg_home,
             commands::hg_home_filters,
             commands::hg_rankings,
@@ -87,6 +100,6 @@ pub fn run() {
             window::show_main_window(&handle);
             Ok(())
         })
-        .run(tauri::generate_context!())
+        .run(context)
         .expect("启动红果短剧桌面端失败");
 }

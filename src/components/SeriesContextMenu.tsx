@@ -9,6 +9,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import clsx from "clsx";
+import { confirmAction } from "./ConfirmDialog";
 import { libraryApi, type SeriesItem } from "../lib/api";
 import {
   FAVORITES_CHANGED_EVENT,
@@ -110,7 +111,12 @@ export default function SeriesContextMenu({
   const toggleFavorite = async () => {
     if (favorite === null || busy) return;
     if (favorite) {
-      if (!window.confirm(`确定取消收藏《${item.title}》吗？`)) return;
+      const confirmed = await confirmAction({
+        title: "取消收藏",
+        description: `确定取消收藏《${item.title}》吗？`,
+        confirmText: "取消收藏",
+      });
+      if (!confirmed) return;
     }
     setBusy(true);
     setMessage("");
@@ -141,7 +147,12 @@ export default function SeriesContextMenu({
   const toggleWatchLater = async () => {
     if (watchLater === null || busy) return;
     if (watchLater) {
-      if (!window.confirm(`确定将《${item.title}》移出稍后再看吗？`)) return;
+      const confirmed = await confirmAction({
+        title: "移出稍后再看",
+        description: `确定将《${item.title}》移出稍后再看吗？`,
+        confirmText: "移出",
+      });
+      if (!confirmed) return;
     }
     setBusy(true);
     setMessage("");

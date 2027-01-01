@@ -1,6 +1,6 @@
 [package]
 name = "hongguo-desktop"
-version = "1.0.0"
+version = "2.0.0"
 description = "红果短剧电脑端（非官方桌面客户端）"
 authors = ["D"]
 edition = "2021"

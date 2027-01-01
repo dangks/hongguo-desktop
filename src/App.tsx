@@ -1,5 +1,13 @@
-import { useEffect } from "react";
-import { HashRouter, Navigate, Route, Routes } from "react-router-dom";
+import { useEffect, useRef, useState } from "react";
+import clsx from "clsx";
+import {
+  HashRouter,
+  Navigate,
+  Route,
+  Routes,
+  useLocation,
+} from "react-router-dom";
+import { ConfirmHost } from "./components/ConfirmDialog";
 import MiniStage from "./components/MiniStage";
 import MiniTitleBar from "./components/MiniTitleBar";
 import Sidebar from "./components/Sidebar";
@@ -13,12 +21,26 @@ import ReservationsPage from "./pages/ReservationsPage";
 import SearchPage from "./pages/SearchPage";
 import SettingsPage from "./pages/SettingsPage";
 import WatchLaterPage from "./pages/WatchLaterPage";
-import { refreshCloudHistory } from "./lib/account";
+import { refreshCloudHistory, syncAccountOnStartup } from "./lib/account";
 import { onShortcutPlayPause } from "./lib/tauri";
 import { useWindowStore } from "./stores/windowStore";
 
 function Shell() {
   const mini = useWindowStore((state) => state.mini);
+  const location = useLocation();
+  const onPlayPage = location.pathname.startsWith("/play/");
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(onPlayPage);
+  const previousOnPlayRef = useRef(onPlayPage);
+
+  useEffect(() => {
+    const wasOnPlay = previousOnPlayRef.current;
+    if (onPlayPage && !wasOnPlay) {
+      setSidebarCollapsed(true);
+    } else if (!onPlayPage && wasOnPlay) {
+      setSidebarCollapsed(false);
+    }
+    previousOnPlayRef.current = onPlayPage;
+  }, [onPlayPage]);
 
   if (mini) {
     return (
@@ -33,8 +55,16 @@ function Shell() {
     <div className="flex h-full flex-col bg-hg-bg text-hg-text">
       <TitleBar />
       <div className="flex min-h-0 flex-1">
-        <Sidebar />
-        <main className="min-w-0 flex-1 overflow-y-auto">
+        <Sidebar
+          collapsed={sidebarCollapsed}
+          onToggle={() => setSidebarCollapsed((value) => !value)}
+        />
+        <main
+          className={clsx(
+            "min-w-0 flex-1",
+            onPlayPage ? "overflow-hidden" : "overflow-y-auto",
+          )}
+        >
           <Routes>
             <Route path="/" element={<HomePage />} />
             <Route path="/rankings" element={<RankingsPage />} />
@@ -59,10 +89,10 @@ export default function App() {
   }, []);
 
   useEffect(() => {
+    void syncAccountOnStartup();
     const refresh = () => {
       void refreshCloudHistory().catch(() => {});
     };
-    refresh();
     const onVisibility = () => {
       if (document.visibilityState === "visible") refresh();
     };
@@ -78,7 +108,10 @@ export default function App() {
     let unlisten: (() => void) | undefined;
     let disposed = false;
     void onShortcutPlayPause(() => {
-      const video = document.querySelector("video");
+      const video =
+        document.querySelector<HTMLVideoElement>(
+          "video:not(.pointer-events-none)",
+        ) ?? document.querySelector<HTMLVideoElement>("video");
       if (!video) return;
       if (video.paused) {
         void video.play().catch(() => {});
@@ -98,6 +131,7 @@ export default function App() {
   return (
     <HashRouter>
       <Shell />
+      <ConfirmHost />
     </HashRouter>
   );
 }

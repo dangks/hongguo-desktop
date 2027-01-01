@@ -1,5 +1,5 @@
 use super::store::AccountCredentials;
-use crate::hongguo::client::clean_url;
+use crate::cover::normalize_cover_url;
 use crate::hongguo::models::SeriesItem;
 use crate::hongguo::signer::{now_ms, process_state, sign_v3_request};
 use serde::Serialize;
@@ -638,52 +638,6 @@ fn extract_episode_count(val: &Value) -> usize {
         }
     }
     0
-}
-
-pub fn normalize_cover_url(raw: &str) -> Option<String> {
-    let mut cleaned = clean_url(raw);
-    if let Some(rest) = cleaned.strip_prefix("http://") {
-        cleaned = format!("https://{rest}");
-    }
-    if cleaned.is_empty()
-        || cleaned.len() > 2048
-        || !cleaned.starts_with("https://")
-        || cleaned.contains('#')
-        || cleaned.contains('\\')
-        || cleaned.bytes().any(|b| b <= 0x20 || b == 0x7f)
-    {
-        return None;
-    }
-    let after_scheme = &cleaned["https://".len()..];
-    let (host, path_and_query) = match after_scheme.find('/') {
-        Some(idx) => (&after_scheme[..idx], &after_scheme[idx..]),
-        None => return Some(cleaned),
-    };
-    let host_lower = host.to_ascii_lowercase();
-    let is_bytedance_pic = host_lower.ends_with(".fqnovelpic.com")
-        || host_lower == "fqnovelpic.com"
-        || host_lower.ends_with(".byteimg.com")
-        || host_lower == "byteimg.com";
-    let path_only = path_and_query.split('?').next().unwrap_or(path_and_query);
-    if is_bytedance_pic
-        && (host_lower.contains("sign") || path_only.to_ascii_lowercase().ends_with(".heic"))
-    {
-        if let Some(idx) = path_only.find("/novel-pic/") {
-            let after = &path_only[idx + "/novel-pic/".len()..];
-            let key = after.split(['~', '/', '.']).next().unwrap_or("").trim();
-            if key.len() >= 8
-                && key.len() <= 128
-                && key
-                    .bytes()
-                    .all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'_')
-            {
-                return Some(format!(
-                    "https://p3-novel.byteimg.com/novel-pic/{key}~tplv-shrink:640:0.image"
-                ));
-            }
-        }
-    }
-    Some(cleaned)
 }
 
 fn category_names(schema_json: &str) -> Vec<String> {

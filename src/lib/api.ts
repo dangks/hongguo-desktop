@@ -1,5 +1,16 @@
 import { callCommand } from "./tauri";
 
+async function requiredCommand<T>(
+  command: string,
+  args?: Record<string, unknown>,
+): Promise<T> {
+  const result = await callCommand<T>(command, args);
+  if (result === undefined) {
+    throw new Error("当前环境不支持访问数据接口");
+  }
+  return result;
+}
+
 export interface SeriesItem {
   series_id: string;
   title: string;
@@ -43,6 +54,7 @@ export interface SeriesMeta {
   play_cnt: number;
   followed_cnt: number;
   create_time: number;
+  score: string;
   cover: string;
   category: string[];
   tags: string[];
@@ -78,6 +90,95 @@ export interface PreparedMedia {
   size: number;
   cached: boolean;
   stripped: boolean;
+}
+
+export interface QualityOption {
+  label: string;
+  quality: string;
+  codec: string;
+  pixels: number;
+}
+
+export interface CommentUser {
+  id: string;
+  name: string;
+  avatar_url: string;
+}
+
+export interface ReviewItem {
+  id: string;
+  text: string;
+  author: CommentUser;
+  created_at: number;
+  score: number;
+  score_suffix: string;
+  like_count: number;
+  reply_count: number;
+  images: string[];
+  liked: boolean;
+}
+
+export interface ReviewSummaryPoint {
+  dimension: string;
+  text: string;
+}
+
+export interface ReviewPage {
+  items: ReviewItem[];
+  cursor: string;
+  has_more: boolean;
+  total: number;
+  drama_score: number | null;
+  score_count: number;
+  ai_summary: string;
+  ai_summary_items: ReviewSummaryPoint[];
+}
+
+export interface ReplyItem {
+  id: string;
+  comment_id: string;
+  reply_to_user_id: string;
+  reply_to_name: string;
+  text: string;
+  author: CommentUser;
+  created_at: number;
+  like_count: number;
+  images: string[];
+  liked: boolean;
+}
+
+export interface ReplyPage {
+  items: ReplyItem[];
+  cursor: string;
+  has_more: boolean;
+  total: number;
+}
+
+export interface DanmakuItem {
+  id: string;
+  text: string;
+  offset_ms: number;
+}
+
+export interface DanmakuPage {
+  items: DanmakuItem[];
+  next_offset_ms: number;
+  has_more: boolean;
+}
+
+export interface SeasonItem {
+  series_id: string;
+  title: string;
+  cover: string;
+  episode_cnt: number;
+  season_index: number;
+  status: string;
+}
+
+export interface RecommendFeed {
+  title: string;
+  session_id: string;
+  items: SeriesItem[];
 }
 
 export interface FavoriteItem {
@@ -230,6 +331,58 @@ export const hongguoApi = {
     callCommand<PreparedMedia>("hg_prepare_stream", { vid, quality }),
   prefetchStream: (vid: string, quality?: string) =>
     callCommand<void>("hg_prefetch_stream", { vid, quality }),
+  qualities: (vid: string) =>
+    requiredCommand<QualityOption[]>("hg_qualities", { vid }),
+  seriesSeasons: (seriesId: string) =>
+    requiredCommand<SeasonItem[]>("hg_series_seasons", { seriesId }),
+  seriesRecommendations: (seriesId: string) =>
+    requiredCommand<RecommendFeed>("hg_series_recommendations", { seriesId }),
+  danmaku: (
+    seriesId: string,
+    vid: string,
+    startOffsetMs: number,
+    windowMs = 120000,
+  ) =>
+    requiredCommand<DanmakuPage>("hg_danmaku", {
+      seriesId,
+      vid,
+      startOffsetMs,
+      windowMs,
+    }),
+  reviews: (seriesId: string, cursor = "", sort = 1) =>
+    requiredCommand<ReviewPage>("hg_reviews", { seriesId, cursor, sort }),
+  replies: (seriesId: string, commentId: string, cursor = "") =>
+    requiredCommand<ReplyPage>("hg_reviews_replies", {
+      seriesId,
+      commentId,
+      cursor,
+    }),
+  addReview: (seriesId: string, score: number, text: string) =>
+    requiredCommand<ReviewItem>("hg_review_add", { seriesId, score, text }),
+  addReply: (
+    seriesId: string,
+    commentId: string,
+    replyToUserId: string | null,
+    text: string,
+  ) =>
+    requiredCommand<ReplyItem>("hg_reply_add", {
+      seriesId,
+      commentId,
+      replyToUserId,
+      text,
+    }),
+  likeComment: (
+    seriesId: string,
+    targetId: string,
+    objectType: number,
+    liked: boolean,
+  ) =>
+    requiredCommand<void>("hg_comment_like", {
+      seriesId,
+      targetId,
+      objectType,
+      liked,
+    }),
 };
 
 export const libraryApi = {

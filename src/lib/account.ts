@@ -95,17 +95,59 @@ export const cancelQrLogin = () =>
 const HISTORY_SYNC_MIN_INTERVAL_MS = 60_000;
 let lastHistorySyncAt = 0;
 let historySyncInFlight: Promise<boolean> | null = null;
+let accountSyncInFlight: Promise<CloudLibrarySnapshot> | null = null;
+let startupSyncInFlight: Promise<CloudLibrarySnapshot | null> | null = null;
 
-export const syncAccount = async () => {
-  const result = await accountInvoke<CloudLibrarySnapshot>("account_sync");
-  lastHistorySyncAt = Date.now();
-  window.dispatchEvent(new Event(LIBRARY_CHANGED_EVENT));
-  window.dispatchEvent(new Event(HISTORY_CHANGED_EVENT));
-  window.dispatchEvent(new Event(ACCOUNT_CHANGED_EVENT));
-  return result;
+export const syncAccount = () => {
+  if (accountSyncInFlight) return accountSyncInFlight;
+  const run = async () => {
+    const previousSyncAt = lastHistorySyncAt;
+    lastHistorySyncAt = Date.now();
+    try {
+      const result = await accountInvoke<CloudLibrarySnapshot>("account_sync");
+      lastHistorySyncAt = Date.now();
+      window.dispatchEvent(new Event(LIBRARY_CHANGED_EVENT));
+      window.dispatchEvent(new Event(HISTORY_CHANGED_EVENT));
+      window.dispatchEvent(new Event(ACCOUNT_CHANGED_EVENT));
+      return result;
+    } catch (error) {
+      lastHistorySyncAt = previousSyncAt;
+      throw error;
+    }
+  };
+  accountSyncInFlight = run().finally(() => {
+    accountSyncInFlight = null;
+  });
+  return accountSyncInFlight;
+};
+
+export const syncAccountOnStartup = (): Promise<CloudLibrarySnapshot | null> => {
+  if (startupSyncInFlight) return startupSyncInFlight;
+  const run = async () => {
+    try {
+      const status = await getAccountStatus();
+      if (!status.signedIn) return null;
+      return await syncAccount();
+    } catch {
+      return null;
+    }
+  };
+  startupSyncInFlight = run().finally(() => {
+    startupSyncInFlight = null;
+  });
+  return startupSyncInFlight;
 };
 
 export const refreshCloudHistory = (force = false): Promise<boolean> => {
+  if (accountSyncInFlight) {
+    return accountSyncInFlight.then(
+      () => false,
+      () => false,
+    );
+  }
+  if (startupSyncInFlight) {
+    return startupSyncInFlight.then(() => false);
+  }
   if (
     !force &&
     Date.now() - lastHistorySyncAt < HISTORY_SYNC_MIN_INTERVAL_MS

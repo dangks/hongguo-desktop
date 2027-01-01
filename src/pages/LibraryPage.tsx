@@ -30,6 +30,7 @@ import {
   X,
 } from "lucide-react";
 import clsx from "clsx";
+import { confirmAction } from "../components/ConfirmDialog";
 import {
   libraryApi,
   type FavoriteFolder,
@@ -601,13 +602,12 @@ export default function LibraryPage() {
 
   const deleteFolder = async (folder: FavoriteFolder) => {
     if (folderBusy) return;
-    if (
-      !window.confirm(
-        `确定删除收藏夹「${folder.name}」吗？其中的短剧会移回默认收藏夹。`,
-      )
-    ) {
-      return;
-    }
+    const confirmed = await confirmAction({
+      title: "删除收藏夹",
+      description: `确定删除收藏夹「${folder.name}」吗？其中的短剧会移回默认收藏夹。`,
+      confirmText: "删除",
+    });
+    if (!confirmed) return;
     setFolderBusy(true);
     setError("");
     try {
@@ -647,7 +647,12 @@ export default function LibraryPage() {
     const message = single
       ? `确定取消收藏《${single.title || single.series_id}》吗？`
       : `确定取消收藏选中的 ${ids.length} 部短剧吗？`;
-    if (!window.confirm(message)) return;
+    const confirmed = await confirmAction({
+      title: single ? "取消收藏" : "批量取消收藏",
+      description: message,
+      confirmText: single ? "取消收藏" : "全部取消",
+    });
+    if (!confirmed) return;
     setError("");
     if (ids.length === 1) setRemovingId(ids[0]);
     else setBatchBusy(true);

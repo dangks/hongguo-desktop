@@ -11,6 +11,8 @@ import {
   Star,
 } from "lucide-react";
 import clsx from "clsx";
+import { confirmAction } from "../components/ConfirmDialog";
+import PlaySidePanel from "../components/PlaySidePanel";
 import StageVideo from "../components/StageVideo";
 import { refreshCloudHistory } from "../lib/account";
 import { libraryApi } from "../lib/api";
@@ -116,7 +118,14 @@ export default function PlayPage() {
 
   const toggleFavorite = async () => {
     if (!meta || favoriteBusy) return;
-    if (favorite && !window.confirm(`确定取消收藏《${meta.title}》吗？`)) return;
+    if (favorite) {
+      const confirmed = await confirmAction({
+        title: "取消收藏",
+        description: `确定取消收藏《${meta.title}》吗？`,
+        confirmText: "取消收藏",
+      });
+      if (!confirmed) return;
+    }
     setFavoriteBusy(true);
     setActionError("");
     try {
@@ -143,11 +152,13 @@ export default function PlayPage() {
 
   const toggleWatchLater = async () => {
     if (!meta || watchLaterBusy) return;
-    if (
-      watchLater &&
-      !window.confirm(`确定将《${meta.title}》移出稍后再看吗？`)
-    ) {
-      return;
+    if (watchLater) {
+      const confirmed = await confirmAction({
+        title: "移出稍后再看",
+        description: `确定将《${meta.title}》移出稍后再看吗？`,
+        confirmText: "移出",
+      });
+      if (!confirmed) return;
     }
     setWatchLaterBusy(true);
     setActionError("");
@@ -175,7 +186,7 @@ export default function PlayPage() {
   const episode = episodes[episodeIndex];
 
   return (
-    <section className="mx-auto flex h-full w-full max-w-6xl flex-col gap-4 p-5">
+    <section className="mx-auto flex h-full w-full max-w-[1500px] min-h-0 flex-col gap-3 p-4">
       <header className="flex items-center gap-3">
         <button
           type="button"
@@ -242,32 +253,9 @@ export default function PlayPage() {
       )}
 
       <div className="flex min-h-0 flex-1 gap-4">
-        <div className="relative flex min-w-0 flex-1 items-center justify-center overflow-hidden rounded-2xl bg-black">
+        <div className="relative flex min-h-0 min-w-[320px] flex-1 items-center justify-center overflow-hidden rounded-2xl bg-black">
           {episodes.length > 0 ? (
-            <>
-              <StageVideo className="h-full w-full bg-black object-contain" />
-              {preparing && (
-                <div className="absolute inset-0 flex items-center justify-center bg-black/55 text-xs text-white backdrop-blur-[2px]">
-                  <Loader2 size={18} className="mr-2 animate-spin" />
-                  {pendingIndex !== null
-                    ? `正在加载第 ${pendingIndex + 1} 集…`
-                    : "正在解析并解密视频…"}
-                </div>
-              )}
-              {!preparing && error && (
-                <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 bg-black/85 px-6 text-center text-sm text-hg-muted">
-                  <p>{error}</p>
-                  <button
-                    type="button"
-                    onClick={() => void retryEpisode()}
-                    className="flex items-center gap-1.5 rounded-lg bg-hg-accent px-3 py-1.5 text-xs font-medium text-white hover:bg-hg-accent/90"
-                  >
-                    <RotateCcw size={13} />
-                    重试
-                  </button>
-                </div>
-              )}
-            </>
+            <StageVideo className="h-full w-full" />
           ) : preparing ? (
             <div className="flex flex-col items-center gap-2 text-sm text-hg-muted">
               <Loader2 size={22} className="animate-spin" />
@@ -293,64 +281,18 @@ export default function PlayPage() {
           )}
         </div>
 
-        <aside className="flex w-[264px] shrink-0 flex-col rounded-2xl border border-hg-border bg-hg-panel/60">
-          <div className="flex items-center justify-between border-b border-hg-border px-4 py-3">
-            <span className="text-sm font-medium">选集</span>
-            <span className="text-xs text-hg-muted">
-              {episodes.length > 0 ? `共 ${episodes.length} 集` : ""}
-            </span>
-          </div>
-          <div className="min-h-0 flex-1 overflow-y-auto p-3">
-            {episodes.length === 0 ? (
-              <p className="px-1 py-6 text-center text-xs text-hg-muted">
-                {preparing ? "正在加载分集…" : "暂无分集"}
-              </p>
-            ) : (
-              <div className="grid grid-cols-5 gap-1.5">
-                {episodes.map((item, index) => {
-                  const isCurrent = index === episodeIndex;
-                  const isPending = pendingIndex === index && !isCurrent;
-                  const isWatched = watched.has(index);
-                  return (
-                    <button
-                      key={item.vid || index}
-                      type="button"
-                      disabled={preparing && (isCurrent || isPending)}
-                      onClick={() => void selectEpisode(index, 0)}
-                      title={
-                        isPending
-                          ? `第 ${index + 1} 集 · 正在加载`
-                          : isCurrent
-                            ? `第 ${index + 1} 集 · 正在播放`
-                            : isWatched
-                              ? `第 ${index + 1} 集 · 已看`
-                              : `第 ${index + 1} 集 · 未看`
-                      }
-                      className={clsx(
-                        "rounded-md py-1.5 text-xs transition-colors",
-                        isCurrent
-                          ? "bg-hg-accent font-semibold text-white shadow-sm shadow-hg-accent/30"
-                          : isPending
-                            ? "animate-pulse bg-hg-accent/20 font-medium text-hg-accent ring-1 ring-inset ring-hg-accent/70"
-                            : isWatched
-                              ? "bg-emerald-400/20 font-medium text-emerald-300 ring-1 ring-inset ring-emerald-400/60 hover:bg-emerald-400/30"
-                              : "bg-hg-panel-2 font-medium text-hg-text ring-1 ring-inset ring-hg-border hover:bg-white/10 hover:text-white",
-                      )}
-                    >
-                      {index + 1}
-                    </button>
-                  );
-                })}
-              </div>
-            )}
-          </div>
-          {meta?.abstract && (
-            <div className="border-t border-hg-border px-4 py-3">
-              <p className="line-clamp-4 text-[11px] leading-5 text-hg-muted">
-                {meta.abstract}
-              </p>
-            </div>
-          )}
+        <aside className="flex min-h-0 w-[340px] min-w-[320px] max-w-[360px] shrink-0 flex-col overflow-hidden rounded-2xl border border-hg-border bg-hg-panel/60">
+          <PlaySidePanel
+            key={seriesId}
+            seriesId={seriesId}
+            meta={meta}
+            episodes={episodes}
+            episodeIndex={episodeIndex}
+            pendingIndex={pendingIndex}
+            preparing={preparing}
+            watched={watched}
+            onSelectEpisode={(index) => void selectEpisode(index, 0)}
+          />
         </aside>
       </div>
     </section>

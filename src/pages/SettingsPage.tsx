@@ -11,6 +11,7 @@ import {
 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
+import { confirmAction } from "../components/ConfirmDialog";
 import {
   accountErrorMessage,
   cancelQrLogin,
@@ -183,9 +184,12 @@ function AccountSection() {
   };
 
   const handleLogout = async () => {
-    if (!window.confirm("确定退出登录吗？退出后将不再同步云端收藏、历史与预约。")) {
-      return;
-    }
+    const confirmed = await confirmAction({
+      title: "退出登录",
+      description: "确定退出登录吗？退出后将不再同步云端收藏、历史与预约。",
+      confirmText: "退出登录",
+    });
+    if (!confirmed) return;
     setBusy("logout");
     setError(null);
     try {

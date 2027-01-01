@@ -1,8 +1,8 @@
 use super::crypto::{aes128_cbc_decrypt_nopad, base64_decode, gzip_compress, sha512};
 use super::device::{register, DeviceIdentity};
 use super::models::{
-    Celebrity, Episode, FilterGroup, FilterOption, PageResult, PlayInfo, RankBoard, RankItem,
-    RankPage, SeriesDetail, SeriesItem, SeriesMeta,
+    Celebrity, Episode, FilterGroup, FilterOption, PageResult, PlayInfo, QualityOption, RankBoard,
+    RankItem, RankPage, SeriesDetail, SeriesItem, SeriesMeta,
 };
 use super::signer::{self, QueryParams};
 use super::spade::{is_valid_key, spade_to_key, unwrap_v1};
@@ -741,9 +741,35 @@ impl HongguoClient {
     }
 
     pub async fn play(&self, vid: &str, quality: Option<&str>) -> Result<PlayInfo, String> {
-        if vid.is_empty() || !vid.bytes().all(|b| b.is_ascii_digit()) {
-            return Err("分集 ID 无效".to_string());
+        validate_vid(vid)?;
+        let model = self.fetch_play_model(vid).await?;
+        self.resolve_play_info(vid, quality, model).await
+    }
+
+    pub async fn qualities(&self, vid: &str) -> Result<Vec<QualityOption>, String> {
+        validate_vid(vid)?;
+        let model = self.fetch_play_model(vid).await?;
+        let info = self.resolve_play_info_value(model).await?;
+        let rows = rendition_rows(&info);
+        let mut options: Vec<QualityOption> = Vec::new();
+        let mut seen: HashSet<String> = HashSet::new();
+        for row in rows.iter().filter(|r| r.codec_rank < 2) {
+            let label = row.quality.trim().to_string();
+            if label.is_empty() || first_number(&label).is_none() || !seen.insert(label.clone()) {
+                continue;
+            }
+            options.push(QualityOption {
+                label,
+                quality: row.quality.clone(),
+                codec: row.codec.clone(),
+                pixels: row.pixels,
+            });
         }
+        options.sort_by(|a, b| b.pixels.cmp(&a.pixels).then_with(|| a.codec.cmp(&b.codec)));
+        Ok(options)
+    }
+
+    async fn fetch_play_model(&self, vid: &str) -> Result<Value, String> {
         let identity = self.identity().await?;
         let mut first_error: Option<String> = None;
         let mut model: Option<Value> = None;
@@ -769,13 +795,7 @@ impl HongguoClient {
                 }
             }
         }
-        let model = match model {
-            Some(value) => value,
-            None => {
-                return Err(first_error.unwrap_or_else(|| "App 接口未返回播放片源".to_string()));
-            }
-        };
-        self.resolve_play_info(vid, quality, model).await
+        model.ok_or_else(|| first_error.unwrap_or_else(|| "App 接口未返回播放片源".to_string()))
     }
 
     async fn fetch_single_model(
@@ -944,12 +964,7 @@ impl HongguoClient {
         model_of_player(&json, vid)
     }
 
-    async fn resolve_play_info(
-        &self,
-        vid: &str,
-        quality: Option<&str>,
-        model: Value,
-    ) -> Result<PlayInfo, String> {
+    async fn resolve_play_info_value(&self, model: Value) -> Result<Value, String> {
         let mut info = model;
         let inline_list = info.get("video_list").cloned().unwrap_or(Value::Null);
         let has_inline = match &inline_list {
@@ -993,30 +1008,22 @@ impl HongguoClient {
         if !info.is_object() {
             return Err("App 接口未返回播放片源模型".to_string());
         }
+        Ok(info)
+    }
+
+    async fn resolve_play_info(
+        &self,
+        vid: &str,
+        quality: Option<&str>,
+        model: Value,
+    ) -> Result<PlayInfo, String> {
+        let info = self.resolve_play_info_value(model).await?;
         let seed = info
             .get("key_seed")
             .map(value_to_string)
             .filter(|s| !s.is_empty())
             .map(|s| base64_decode(&s));
-        let video_list = info.get("video_list").cloned().unwrap_or(Value::Null);
-        let mut rows: Vec<Rendition> = Vec::new();
-        match &video_list {
-            Value::Object(map) => {
-                for item in map.values() {
-                    if let Some(row) = to_row(item) {
-                        rows.push(row);
-                    }
-                }
-            }
-            Value::Array(items) => {
-                for item in items {
-                    if let Some(row) = to_row(item) {
-                        rows.push(row);
-                    }
-                }
-            }
-            _ => {}
-        }
+        let rows = rendition_rows(&info);
         let quality_text = quality.unwrap_or("").trim();
         let auto = quality_text.is_empty() || quality_text == "best" || quality_text == "auto";
         let want_px = if auto {
@@ -1284,6 +1291,36 @@ struct Rendition {
     pixels: i64,
     short_side: i64,
     size: i64,
+}
+
+fn validate_vid(vid: &str) -> Result<(), String> {
+    if vid.is_empty() || !vid.bytes().all(|b| b.is_ascii_digit()) {
+        return Err("分集 ID 无效".to_string());
+    }
+    Ok(())
+}
+
+fn rendition_rows(info: &Value) -> Vec<Rendition> {
+    let video_list = info.get("video_list").cloned().unwrap_or(Value::Null);
+    let mut rows: Vec<Rendition> = Vec::new();
+    match &video_list {
+        Value::Object(map) => {
+            for item in map.values() {
+                if let Some(row) = to_row(item) {
+                    rows.push(row);
+                }
+            }
+        }
+        Value::Array(items) => {
+            for item in items {
+                if let Some(row) = to_row(item) {
+                    rows.push(row);
+                }
+            }
+        }
+        _ => {}
+    }
+    rows
 }
 
 fn codec_rank(codec: &str) -> i64 {
@@ -1660,6 +1697,7 @@ fn parse_episode_detail(sid: &str, vd: &Value) -> SeriesDetail {
             status,
             play_cnt: json_i64(vd, "series_play_cnt"),
             followed_cnt: json_i64(vd, "followed_cnt"),
+            score: json_str(vd, "score"),
             create_time: json_i64(vd, "create_time"),
             cover,
             category: parse_categories_field(vd.get("category_schema")),
