@@ -1,0 +1,37 @@
+# 依赖与构建产物
+node_modules/
+dist/
+src-tauri/target/
+src-tauri/gen/
+release/
+
+# 本地环境配置
+.cargo/
+
+# 本地数据与日志
+.data/
+*.log
+*.db
+*.db-shm
+*.db-wal
+
+# 账号会话、匿名设备与运行缓存
+anonymous.json
+account-session.bin
+account-session.bin.pending
+.window-state.json
+stream-cache/
+
+# 本地服务密钥配置
+server/config/apikeys.json
+
+# 项目约定文件永不提交
+AGENTS.md
+HANDOFF.md
+
+# 系统与编辑器
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/*
+!.vscode/extensions.json
